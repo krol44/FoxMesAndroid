@@ -227,6 +227,12 @@ public final class FoxMesEvents {
             case "chat.typing":
                 typing(runtime, data);
                 return false;
+            case "chat.emoji_interaction":
+                emojiInteraction(runtime, data);
+                return false;
+            case "chat.emoji_interaction_seen":
+                emojiInteractionSeen(runtime, data);
+                return false;
             case "chat.presence":
                 presence(runtime, data);
                 return false;
@@ -767,6 +773,41 @@ public final class FoxMesEvents {
         } else {
             update.action = new TLRPC.TL_sendMessageTypingAction();
         }
+        runtime.updates.dispatch(Collections.singletonList(update), runtime.tlUsers(Collections.singletonList(user)), null);
+    }
+
+    private void emojiInteraction(FoxMesRuntime runtime, JsonObject data) {
+        long user = FoxMesJson.getLong(data, "user_id", 0);
+        long chatId = FoxMesJson.getLong(data, "chat_id", 0);
+        int messageId = messageIdOf(data);
+        String emoji = FoxMesTL.bareEmoji(FoxMesJson.optString(data, "emoji"));
+        JsonElement bunch = data != null ? data.get("bunch") : null;
+        if (user == 0 || user == runtime.selfId() || runtime.peerForChat(chatId) == 0 || messageId <= 0 || emoji.isEmpty() || bunch == null) {
+            return;
+        }
+        TLRPC.TL_sendMessageEmojiInteraction action = new TLRPC.TL_sendMessageEmojiInteraction();
+        action.emoticon = emoji;
+        action.msg_id = messageId;
+        action.interaction = new TLRPC.TL_dataJSON();
+        action.interaction.data = FoxMesJson.gson.toJson(bunch);
+        TL_update.TL_updateUserTyping update = new TL_update.TL_updateUserTyping();
+        update.user_id = user;
+        update.action = action;
+        runtime.updates.dispatch(Collections.singletonList(update), runtime.tlUsers(Collections.singletonList(user)), null);
+    }
+
+    private void emojiInteractionSeen(FoxMesRuntime runtime, JsonObject data) {
+        long user = FoxMesJson.getLong(data, "user_id", 0);
+        long chatId = FoxMesJson.getLong(data, "chat_id", 0);
+        String emoji = FoxMesTL.bareEmoji(FoxMesJson.optString(data, "emoji"));
+        if (user == 0 || user == runtime.selfId() || runtime.peerForChat(chatId) == 0 || emoji.isEmpty()) {
+            return;
+        }
+        TLRPC.TL_sendMessageEmojiInteractionSeen action = new TLRPC.TL_sendMessageEmojiInteractionSeen();
+        action.emoticon = emoji;
+        TL_update.TL_updateUserTyping update = new TL_update.TL_updateUserTyping();
+        update.user_id = user;
+        update.action = action;
         runtime.updates.dispatch(Collections.singletonList(update), runtime.tlUsers(Collections.singletonList(user)), null);
     }
 

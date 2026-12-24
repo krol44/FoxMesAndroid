@@ -137,6 +137,8 @@ public final class FoxMesModels {
         public long userId;
         @SerializedName("emoji_id")
         public int emojiId;
+        public String emoji;
+        public Boolean standard;
     }
 
     public static class EmojiDocument {
@@ -163,6 +165,74 @@ public final class FoxMesModels {
 
     public static class ReactionCatalogItem extends EmojiDocument {
         public int order;
+        public boolean standard;
+        @SerializedName("appear_animation")
+        public EmojiDocument appearAnimation;
+        @SerializedName("select_animation")
+        public EmojiDocument selectAnimation;
+        @SerializedName("center_icon")
+        public EmojiDocument centerIcon;
+        @SerializedName("around_animation")
+        public EmojiDocument aroundAnimation;
+    }
+
+    public static class InteractionLink {
+        public String emoji;
+        public int order;
+    }
+
+    public static class InteractionEffect extends EmojiDocument {
+        public List<InteractionLink> links;
+
+        public List<InteractionLink> links() {
+            return list(links);
+        }
+    }
+
+    public static class ReactionEffects {
+        @SerializedName("by_emoji")
+        public Map<String, EmojiDocument> byEmoji;
+        public List<EmojiDocument> generic;
+
+        public Map<String, EmojiDocument> byEmoji() {
+            return byEmoji != null ? byEmoji : Collections.emptyMap();
+        }
+
+        public List<EmojiDocument> generic() {
+            return list(generic);
+        }
+    }
+
+    public static class MessageEffect {
+        public long id;
+        public String emoji;
+        @SerializedName("sticker_kind")
+        public String stickerKind;
+        public EmojiDocument sticker;
+        public EmojiDocument animation;
+    }
+
+    public static class AnimatedEmojisCatalog {
+        @SerializedName("animated_emojis")
+        public List<EmojiDocument> animatedEmojis;
+        @SerializedName("interaction_effects")
+        public List<InteractionEffect> interactionEffects;
+        @SerializedName("reaction_effects")
+        public ReactionEffects reactionEffects;
+        @SerializedName("message_effects")
+        public List<MessageEffect> messageEffects;
+
+        public List<EmojiDocument> animatedEmojis() {
+            return list(animatedEmojis);
+        }
+
+        public List<InteractionEffect> interactionEffects() {
+            return list(interactionEffects);
+        }
+
+        public List<MessageEffect> messageEffects() {
+            return list(messageEffects);
+        }
     }
 
     public static class EmojiDocuments {
@@ -427,6 +497,8 @@ public final class FoxMesModels {
         public CallInfo call;
         public FoxMesChatAppearance.Action action;
         public Ephemeral ephemeral;
+        @SerializedName("effect_id")
+        public long effectId;
 
         public String text() {
             return text != null ? text : "";
@@ -646,6 +718,8 @@ public final class FoxMesModels {
         @SerializedName("grouped_id")
         public Long groupedId;
         public boolean silent;
+        @SerializedName("effect_id")
+        public long effectId;
 
         public String text() {
             return text != null ? text : "";

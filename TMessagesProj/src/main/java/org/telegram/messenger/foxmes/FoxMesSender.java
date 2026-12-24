@@ -90,6 +90,9 @@ public final class FoxMesSender {
                 .put("reply_to_id", replyTo(req.reply_to))
                 .put("client_nonce", nonce)
                 .put("silent", req.silent);
+        if (req.effect > 0) {
+            body.put("effect_id", req.effect);
+        }
         if (req.schedule_date != 0) {
             sendReminder(r, runtime, chatId, peer, body, req.schedule_date, Collections.singletonList(req.random_id));
             return;
@@ -407,6 +410,9 @@ public final class FoxMesSender {
                 .put("reply_to_id", replyTo(req.reply_to))
                 .put("client_nonce", nonce)
                 .put("silent", req.silent);
+        if (req.effect > 0) {
+            body.put("effect_id", req.effect);
+        }
         TLRPC.InputMedia media = req.media;
         if (media instanceof TLRPC.TL_inputMediaGeoPoint || media instanceof TLRPC.TL_inputMediaVenue) {
             TLRPC.InputGeoPoint point = media.geo_point;
@@ -584,6 +590,9 @@ public final class FoxMesSender {
                 .put("force_file", forceFile)
                 .putBodies("items", items)
                 .putMap("attachment_posters", posters);
+        if (req.effect > 0) {
+            body.put("effect_id", req.effect);
+        }
         if (req.schedule_date != 0) {
             sendReminder(r, runtime, chatId, peer, body, req.schedule_date, randomIds);
             return;

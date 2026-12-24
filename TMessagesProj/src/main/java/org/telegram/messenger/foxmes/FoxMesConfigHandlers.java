@@ -132,11 +132,7 @@ final class FoxMesConfigHandlers {
             bots.hash = 1;
             r.reply(bots);
         });
-        transport.on(TLRPC.TL_messages_getAvailableEffects.class, FoxMesTransport.Lane.INLINE, r -> {
-            TLRPC.TL_messages_availableEffects effects = new TLRPC.TL_messages_availableEffects();
-            effects.hash = 1;
-            r.reply(effects);
-        });
+
         transport.on(TL_stories.TL_stories_getAllStories.class, FoxMesTransport.Lane.INLINE, r -> {
             TL_stories.TL_stories_allStories stories = new TL_stories.TL_stories_allStories();
             stories.has_more = false;

@@ -13,7 +13,7 @@ public final class FoxMesQuickReaction {
         FoxMesModels.ReactionCatalog catalog = FoxMesRuntime.getInstance(account).catalog();
         if (catalog != null) {
             for (FoxMesModels.ReactionCatalogItem item : catalog.availableReactions()) {
-                entries.add(new FoxMesQuickReactionChoice.Entry(item.id, item.emoji, item.order));
+                entries.add(new FoxMesQuickReactionChoice.Entry(item.id, item.emoji, item.order, item.standard));
             }
         }
         return FoxMesQuickReactionChoice.ordered(entries);
@@ -23,23 +23,40 @@ public final class FoxMesQuickReaction {
         SharedPreferences prefs = MessagesController.getEmojiSettings(account);
         List<FoxMesQuickReactionChoice.Entry> catalog = catalog(account);
         String saved = prefs.getString(KEY, null);
-        if (!catalog.isEmpty() && saved != null && !saved.startsWith("animated_")) {
-            saved = FoxMesQuickReactionChoice.migrate(saved, catalog);
-            prefs.edit().putString(KEY, saved).apply();
+        if (!catalog.isEmpty() && saved != null) {
+            String migrated = FoxMesQuickReactionChoice.migrate(saved, catalog);
+            if (migrated != null && !migrated.equals(saved)) {
+                prefs.edit().putString(KEY, migrated).apply();
+                saved = migrated;
+            }
         }
         String effective = FoxMesQuickReactionChoice.effective(saved, catalog);
-        // ChatActivity reads again after hasDoubleTap; a catalog refresh may occur between those reads.
         return effective != null ? effective : "";
     }
 
     public static synchronized void set(int account, String value) {
         List<FoxMesQuickReactionChoice.Entry> catalog = catalog(account);
         String migrated = FoxMesQuickReactionChoice.migrate(value, catalog);
+        if (migrated == null || migrated.isEmpty()) return;
         Long id = FoxMesQuickReactionChoice.id(migrated);
-        if (id == null) return;
+        if (id != null) {
+            for (FoxMesQuickReactionChoice.Entry entry : catalog) {
+                if (entry.id == id) {
+                    MessagesController.getEmojiSettings(account).edit().putString(KEY, FoxMesQuickReactionChoice.encode(entry)).apply();
+                    return;
+                }
+            }
+            MessagesController.getEmojiSettings(account).edit().putString(KEY, migrated).apply();
+            return;
+        }
+        String bare = FoxMesTL.bareEmoji(migrated);
+        if (catalog.isEmpty() && !bare.isEmpty()) {
+            MessagesController.getEmojiSettings(account).edit().putString(KEY, bare).apply();
+            return;
+        }
         for (FoxMesQuickReactionChoice.Entry entry : catalog) {
-            if (entry.id == id) {
-                MessagesController.getEmojiSettings(account).edit().putString(KEY, FoxMesQuickReactionChoice.encode(entry.id)).apply();
+            if (bare.equals(entry.emoji)) {
+                MessagesController.getEmojiSettings(account).edit().putString(KEY, FoxMesQuickReactionChoice.encode(entry)).apply();
                 return;
             }
         }

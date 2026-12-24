@@ -89,10 +89,27 @@ final class FoxMesMutationHandlers {
         });
         transport.on(TLRPC.TL_messages_setTyping.class, FoxMesTransport.Lane.IO, r -> {
             TLRPC.TL_messages_setTyping req = (TLRPC.TL_messages_setTyping) r.request;
-            if (!(req.action instanceof TLRPC.TL_sendMessageCancelAction)) {
-                long peer = peerUserId(req.peer, runtime);
-                long chatId = runtime.chatForPeer(peer);
-                if (chatId != 0 && peer != runtime.selfId()) {
+            long peer = peerUserId(req.peer, runtime);
+            long chatId = runtime.chatForPeer(peer);
+            if (chatId != 0 && peer != runtime.selfId()) {
+                if (req.action instanceof TLRPC.TL_sendMessageEmojiInteraction) {
+                    TLRPC.TL_sendMessageEmojiInteraction interaction = (TLRPC.TL_sendMessageEmojiInteraction) req.action;
+                    com.google.gson.JsonElement bunch = null;
+                    if (interaction.interaction != null && interaction.interaction.data != null && !interaction.interaction.data.isEmpty()) {
+                        try {
+                            bunch = com.google.gson.JsonParser.parseString(interaction.interaction.data);
+                        } catch (Exception ignore) {
+                        }
+                    }
+                    if (interaction.msg_id > 0 && interaction.emoticon != null && !interaction.emoticon.isEmpty() && bunch != null) {
+                        runtime.api.sendEmojiInteraction(chatId, interaction.msg_id, interaction.emoticon, bunch);
+                    }
+                } else if (req.action instanceof TLRPC.TL_sendMessageEmojiInteractionSeen) {
+                    TLRPC.TL_sendMessageEmojiInteractionSeen seen = (TLRPC.TL_sendMessageEmojiInteractionSeen) req.action;
+                    if (seen.emoticon != null && !seen.emoticon.isEmpty()) {
+                        runtime.api.sendEmojiInteractionSeen(chatId, seen.emoticon);
+                    }
+                } else if (!(req.action instanceof TLRPC.TL_sendMessageCancelAction)) {
                     runtime.api.setTyping(chatId);
                 }
             }
@@ -421,9 +438,9 @@ final class FoxMesMutationHandlers {
                 if (id <= 0 || id > Integer.MAX_VALUE) { r.fail(400, "REACTION_INVALID"); return; }
                 ids.add((int) id);
             } else if (reaction instanceof TLRPC.TL_reactionEmoji) {
-                ReactionCatalogItem item = runtime.catalogItemForEmoji(((TLRPC.TL_reactionEmoji) reaction).emoticon);
-                if (item == null) { r.fail(400, "REACTION_INVALID"); return; }
-                ids.add(item.id);
+                Integer id = runtime.catalogIdForEmoji(((TLRPC.TL_reactionEmoji) reaction).emoticon);
+                if (id == null) { r.fail(400, "REACTION_INVALID"); return; }
+                ids.add(id);
             } else { r.fail(400, "REACTION_INVALID"); return; }
         }
         ArrayList<Integer> list = new ArrayList<>(ids);

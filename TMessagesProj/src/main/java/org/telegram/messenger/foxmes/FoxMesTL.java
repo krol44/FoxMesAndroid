@@ -47,8 +47,18 @@ public final class FoxMesTL {
     public static final long GIF_BIT = 1L << 42;
     public static final long GIF_POSTER_BIT = 1L << 43;
     public static final long STICKER_BIT = 1L << 44;
+    public static final long ANIMATED_EMOJI_BIT = 1L << 45;
+    public static final long EFFECT_BIT = 1L << 46;
+    public static final long REACTION_APPEAR_BIT = 1L << 47;
+    public static final long REACTION_SELECT_BIT = 1L << 48;
+    public static final long REACTION_CENTER_BIT = 1L << 49;
+    public static final long REACTION_AROUND_BIT = 1L << 50;
 
     public static final int TTL_ONCE = 0x7FFFFFFF;
+
+    public static String bareEmoji(String value) {
+        return value == null ? "" : value.replace("\uFE0F", "").trim();
+    }
 
     private FoxMesTL() {
     }
@@ -64,6 +74,10 @@ public final class FoxMesTL {
 
         default int lastSeenAt(long userId) {
             return 0;
+        }
+
+        default String standardReactionEmoji(int emojiId) {
+            return null;
         }
     }
 
@@ -504,6 +518,10 @@ public final class FoxMesTL {
             message.media_unread = true;
             message.flags = TLObject.setFlag(message.flags, FLAG_5, true);
         }
+        if (source.effectId > 0) {
+            message.effect = source.effectId;
+            message.flags2 = TLObject.setFlag(message.flags2, FLAG_2, true);
+        }
         return message;
     }
 
@@ -530,6 +548,7 @@ public final class FoxMesTL {
         }
         long self = context.selfId();
         LinkedHashMap<Integer, int[]> counts = new LinkedHashMap<>();
+        LinkedHashMap<Integer, TLRPC.Reaction> tlById = new LinkedHashMap<>();
         Map<Integer, Integer> chosen = new LinkedHashMap<>();
         ArrayList<TLRPC.MessagePeerReaction> recent = new ArrayList<>();
         int now = (int) (System.currentTimeMillis() / 1000);
@@ -537,6 +556,20 @@ public final class FoxMesTL {
             if (reaction.emojiId == 0) {
                 continue;
             }
+            String standardEmoji = null;
+            if (Boolean.TRUE.equals(reaction.standard) && !TextUtils.isEmpty(reaction.emoji)) {
+                standardEmoji = bareEmoji(reaction.emoji);
+                if (context instanceof FoxMesRuntime && !standardEmoji.isEmpty()) {
+                    ((FoxMesRuntime) context).rememberStandardReaction(reaction.emojiId, standardEmoji);
+                }
+            }
+            if (TextUtils.isEmpty(standardEmoji)) {
+                standardEmoji = context.standardReactionEmoji(reaction.emojiId);
+            }
+            TLRPC.Reaction tlReaction = !TextUtils.isEmpty(standardEmoji)
+                    ? emojiReaction(standardEmoji)
+                    : customEmojiReaction(reaction.emojiId);
+            tlById.put(reaction.emojiId, tlReaction);
             int[] count = counts.get(reaction.emojiId);
             if (count == null) {
                 count = new int[1];
@@ -549,7 +582,9 @@ public final class FoxMesTL {
             TLRPC.TL_messagePeerReaction peerReaction = new TLRPC.TL_messagePeerReaction();
             peerReaction.peer_id = peer(reaction.userId);
             peerReaction.date = now;
-            peerReaction.reaction = customEmojiReaction(reaction.emojiId);
+            peerReaction.reaction = !TextUtils.isEmpty(standardEmoji)
+                    ? emojiReaction(standardEmoji)
+                    : customEmojiReaction(reaction.emojiId);
             recent.add(peerReaction);
         }
         if (counts.isEmpty()) {
@@ -558,7 +593,8 @@ public final class FoxMesTL {
         TLRPC.TL_messageReactions result = new TLRPC.TL_messageReactions();
         for (Map.Entry<Integer, int[]> entry : counts.entrySet()) {
             TLRPC.TL_reactionCount count = new TLRPC.TL_reactionCount();
-            count.reaction = customEmojiReaction(entry.getKey());
+            TLRPC.Reaction resolved = tlById.get(entry.getKey());
+            count.reaction = resolved != null ? resolved : customEmojiReaction(entry.getKey());
             count.count = entry.getValue()[0];
             Integer order = chosen.get(entry.getKey());
             if (order != null) {
@@ -577,6 +613,12 @@ public final class FoxMesTL {
     public static TLRPC.TL_reactionCustomEmoji customEmojiReaction(long documentId) {
         TLRPC.TL_reactionCustomEmoji reaction = new TLRPC.TL_reactionCustomEmoji();
         reaction.document_id = documentId;
+        return reaction;
+    }
+
+    public static TLRPC.TL_reactionEmoji emojiReaction(String emoticon) {
+        TLRPC.TL_reactionEmoji reaction = new TLRPC.TL_reactionEmoji();
+        reaction.emoticon = emoticon;
         return reaction;
     }
 
@@ -954,6 +996,7 @@ public final class FoxMesTL {
         source.sticker = reminder.sticker;
         source.groupedId = reminder.groupedId;
         source.silent = reminder.silent;
+        source.effectId = reminder.effectId;
         int date = reminder.deliverWhenOnline ? SCHEDULE_WHEN_ONLINE : (int) Math.min(Integer.MAX_VALUE, reminder.deliverAt);
         source.createdAt = null;
         TLRPC.Message message = message(source, context);

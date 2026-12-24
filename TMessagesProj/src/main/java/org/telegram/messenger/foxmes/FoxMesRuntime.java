@@ -87,7 +87,10 @@ public final class FoxMesRuntime implements FoxMesTL.MapContext {
     private volatile Me me;
     volatile boolean statusesSupported;
     private volatile ReactionCatalog catalog;
+    private volatile FoxMesModels.AnimatedEmojisCatalog animatedEmojis;
     private volatile FoxMesModels.StickerSetsCatalog stickerSets;
+    private final ConcurrentHashMap<Integer, String> standardIdToEmoji = new ConcurrentHashMap<>();
+    private final ConcurrentHashMap<String, Integer> standardEmojiToId = new ConcurrentHashMap<>();
     private volatile Map<Integer, FoxMesModels.EmojiDocument> stickerSetDocuments = Collections.emptyMap();
     private final ConcurrentHashMap<Integer, FoxMesModels.EmojiDocument> foreignDocuments = new ConcurrentHashMap<>();
     private volatile Snapshot snapshot;
@@ -379,6 +382,10 @@ public final class FoxMesRuntime implements FoxMesTL.MapContext {
         pendingNonces.clear();
         presence.clear();
         openedChatId = 0;
+        catalog = null;
+        animatedEmojis = null;
+        standardIdToEmoji.clear();
+        standardEmojiToId.clear();
         Utilities.stageQueue.postRunnable(updates::reset);
     }
 
@@ -1048,13 +1055,56 @@ public final class FoxMesRuntime implements FoxMesTL.MapContext {
         return catalog;
     }
 
+    public FoxMesModels.AnimatedEmojisCatalog animatedEmojis() {
+        return animatedEmojis;
+    }
+
+    @Override
+    public String standardReactionEmoji(int emojiId) {
+        return standardIdToEmoji.get(emojiId);
+    }
+
+    public void rememberStandardReaction(int emojiId, String emoji) {
+        String bare = FoxMesTL.bareEmoji(emoji);
+        if (emojiId <= 0 || bare.isEmpty()) {
+            return;
+        }
+        standardIdToEmoji.put(emojiId, bare);
+        standardEmojiToId.put(bare, emojiId);
+    }
+
+    public Integer catalogIdForEmoji(String emoji) {
+        String bare = FoxMesTL.bareEmoji(emoji);
+        if (bare.isEmpty()) {
+            return null;
+        }
+        Integer id = standardEmojiToId.get(bare);
+        if (id != null && id > 0) {
+            return id;
+        }
+        ReactionCatalogItem item = catalogItemForEmoji(bare);
+        if (item != null && item.id > 0) {
+            return item.id;
+        }
+        FoxMesModels.AnimatedEmojisCatalog animated = animatedEmojis;
+        if (animated != null) {
+            for (FoxMesModels.EmojiDocument doc : animated.animatedEmojis()) {
+                if (bare.equals(FoxMesTL.bareEmoji(doc.emoji)) && doc.id > 0) {
+                    return doc.id;
+                }
+            }
+        }
+        return null;
+    }
+
     public ReactionCatalogItem catalogItemForEmoji(String emoji) {
         ReactionCatalog current = catalog;
-        if (current == null || emoji == null) {
+        String bare = FoxMesTL.bareEmoji(emoji);
+        if (current == null || bare.isEmpty()) {
             return null;
         }
         for (ReactionCatalogItem item : current.availableReactions()) {
-            if (emoji.equals(item.emoji)) {
+            if (bare.equals(FoxMesTL.bareEmoji(item.emoji))) {
                 return item;
             }
         }
@@ -1070,11 +1120,25 @@ public final class FoxMesRuntime implements FoxMesTL.MapContext {
         return current;
     }
 
+    public FoxMesModels.AnimatedEmojisCatalog ensureAnimatedEmojis() throws IOException {
+        FoxMesModels.AnimatedEmojisCatalog current = animatedEmojis;
+        if (current == null) {
+            current = api.animatedEmojis();
+            animatedEmojis = current;
+        }
+        return current;
+    }
+
     void refreshCatalogQuietly() {
         try {
             setCatalog(api.reactionCatalog());
         } catch (Exception e) {
             FoxMesLog.w("reaction catalog: " + e.getMessage());
+        }
+        try {
+            animatedEmojis = api.animatedEmojis();
+        } catch (Exception e) {
+            FoxMesLog.w("animated emojis: " + e.getMessage());
         }
         try {
             setStickerSets(api.stickerSets());
@@ -1085,6 +1149,26 @@ public final class FoxMesRuntime implements FoxMesTL.MapContext {
 
     private void setCatalog(ReactionCatalog value) {
         catalog = value;
+        if (value == null) {
+            standardIdToEmoji.clear();
+            standardEmojiToId.clear();
+            return;
+        }
+        HashMap<Integer, String> idToEmoji = new HashMap<>();
+        HashMap<String, Integer> emojiToId = new HashMap<>();
+        for (ReactionCatalogItem item : value.availableReactions()) {
+            if (item.standard && item.id > 0 && !TextUtils.isEmpty(item.emoji)) {
+                String bare = FoxMesTL.bareEmoji(item.emoji);
+                if (!bare.isEmpty()) {
+                    idToEmoji.put(item.id, bare);
+                    emojiToId.put(bare, item.id);
+                }
+            }
+        }
+        standardIdToEmoji.clear();
+        standardIdToEmoji.putAll(idToEmoji);
+        standardEmojiToId.clear();
+        standardEmojiToId.putAll(emojiToId);
     }
 
     public FoxMesModels.StickerSetsCatalog ensureStickerSets() throws IOException {

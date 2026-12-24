@@ -271,6 +271,22 @@ public final class FoxMesApi {
         http.requestString("POST", "/chats/" + chatId + "/typing", null, null, true);
     }
 
+    public void sendEmojiInteraction(long chatId, int messageId, String emoji, com.google.gson.JsonElement bunch) throws IOException {
+        FoxMesJson.Body body = FoxMesJson.body()
+                .put("type", "interaction")
+                .put("message_id", messageId)
+                .put("emoji", emoji)
+                .put("bunch", bunch);
+        http.requestString("POST", "/chats/" + chatId + "/emoji-interaction", null, body, true);
+    }
+
+    public void sendEmojiInteractionSeen(long chatId, String emoji) throws IOException {
+        FoxMesJson.Body body = FoxMesJson.body()
+                .put("type", "seen")
+                .put("emoji", emoji);
+        http.requestString("POST", "/chats/" + chatId + "/emoji-interaction", null, body, true);
+    }
+
     public EphemeralViewed markEphemeralViewed(int messageId) throws IOException {
         return http.request("POST", "/messages/" + messageId + "/viewed", null, null, EphemeralViewed.class);
     }
@@ -283,6 +299,10 @@ public final class FoxMesApi {
 
     public ReactionCatalog reactionCatalog() throws IOException {
         return http.request("GET", "/reactions", null, null, ReactionCatalog.class);
+    }
+
+    public FoxMesModels.AnimatedEmojisCatalog animatedEmojis() throws IOException {
+        return http.request("GET", "/animated-emojis", null, null, FoxMesModels.AnimatedEmojisCatalog.class);
     }
 
     public FoxMesModels.StickerSetsCatalog stickerSets() throws IOException {

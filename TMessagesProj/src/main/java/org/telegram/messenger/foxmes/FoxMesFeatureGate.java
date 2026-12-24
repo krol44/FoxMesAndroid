@@ -43,7 +43,7 @@ public final class FoxMesFeatureGate {
     public static final boolean clearCloudDrafts = false;
     public static final boolean alternateAppIcons = false;
     public static final boolean settingsSearch = false;
-    public static final boolean builtinReactions = false;
+    public static final boolean builtinReactions = true;
     public static final boolean logoutAlternatives = false;
 
     private FoxMesFeatureGate() {

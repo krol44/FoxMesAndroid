@@ -31,21 +31,41 @@ public final class FoxMesDefaultReactionPicker {
         }
         final SelectAnimatedEmojiDialog.SelectAnimatedEmojiDialogWindow[] popup = new SelectAnimatedEmojiDialog.SelectAnimatedEmojiDialogWindow[1];
         SelectAnimatedEmojiDialog layout = new SelectAnimatedEmojiDialog(fragment, fragment.getContext(), false, xoff, SelectAnimatedEmojiDialog.TYPE_SET_DEFAULT_REACTION, null) {
-            private void choose(Long id) {
-                if (id == null) return;
-                FoxMesQuickReaction.set(account, "animated_" + id);
+            private void chooseValue(String value) {
+                if (value == null || value.isEmpty()) return;
+                FoxMesQuickReaction.set(account, value);
                 changed.run();
                 if (popup[0] != null) popup[0].dismiss();
             }
             @Override
-            protected void onEmojiSelected(View view, Long id, TLRPC.Document document, TL_stars.TL_starGiftUnique gift, Integer until) { choose(id); }
+            protected void onEmojiSelected(View view, Long id, TLRPC.Document document, TL_stars.TL_starGiftUnique gift, Integer until) {
+                if (id != null) chooseValue("animated_" + id);
+            }
             @Override
-            protected void onReactionClick(ImageViewEmoji emoji, ReactionsLayoutInBubble.VisibleReaction reaction) { choose(reaction.documentId); }
+            protected void onReactionClick(ImageViewEmoji emoji, ReactionsLayoutInBubble.VisibleReaction reaction) {
+                if (reaction == null) return;
+                if (reaction.emojicon != null && !reaction.emojicon.isEmpty()) {
+                    chooseValue(reaction.emojicon);
+                } else if (reaction.documentId != 0) {
+                    chooseValue("animated_" + reaction.documentId);
+                }
+            }
         };
-        Long selected = FoxMesQuickReactionChoice.id(FoxMesQuickReaction.get(account));
-        if (selected != null) layout.setSelected(selected);
+        String current = FoxMesQuickReaction.get(account);
+        Long selected = FoxMesQuickReactionChoice.id(current);
+        if (selected != null) {
+            layout.setSelected(selected);
+        } else if (!current.isEmpty()) {
+            layout.setSelectedReaction(ReactionsLayoutInBubble.VisibleReaction.fromEmojicon(current));
+        }
         ArrayList<ReactionsLayoutInBubble.VisibleReaction> reactions = new ArrayList<>();
-        for (FoxMesQuickReactionChoice.Entry entry : FoxMesQuickReaction.catalog(account)) reactions.add(ReactionsLayoutInBubble.VisibleReaction.fromCustomEmoji((long) entry.id));
+        for (FoxMesQuickReactionChoice.Entry entry : FoxMesQuickReaction.catalog(account)) {
+            if (entry.standard) {
+                reactions.add(ReactionsLayoutInBubble.VisibleReaction.fromEmojicon(entry.emoji));
+            } else {
+                reactions.add(ReactionsLayoutInBubble.VisibleReaction.fromCustomEmoji((long) entry.id));
+            }
+        }
         layout.setRecentReactions(reactions);
         layout.setSaveState(3);
         layout.setScrimDrawable(drawable, anchor);
