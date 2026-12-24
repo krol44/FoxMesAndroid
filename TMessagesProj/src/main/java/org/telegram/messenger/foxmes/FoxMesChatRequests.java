@@ -83,9 +83,10 @@ public final class FoxMesChatRequests {
             return settings;
         }
         if (state.kind == Kind.INCOMING) {
+            settings.report_spam = true;
             settings.add_contact = true;
             settings.block_contact = true;
-            settings.flags |= TLObject.FLAG_1 | TLObject.FLAG_2;
+            settings.flags |= TLObject.FLAG_0 | TLObject.FLAG_1 | TLObject.FLAG_2;
         }
         User user = source != null ? source : runtime.knownUser(userId);
         String month = registrationMonth(user != null ? user.registeredAt : null);

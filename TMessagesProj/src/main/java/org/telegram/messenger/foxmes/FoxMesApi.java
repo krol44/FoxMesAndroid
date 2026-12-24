@@ -738,6 +738,14 @@ public final class FoxMesApi {
     }
 
 
+    public FoxMesModels.ReportResult reportChat(long chatId, FoxMesJson.Body body) throws IOException {
+        return http.request("POST", "/chats/" + chatId + "/report", null, body, FoxMesModels.ReportResult.class);
+    }
+
+    public FoxMesModels.ReportResult reportUser(long userId, FoxMesJson.Body body) throws IOException {
+        return http.request("POST", "/users/" + userId + "/report", null, body, FoxMesModels.ReportResult.class);
+    }
+
     public <T> T request(String method, String path, Map<String, String> query, FoxMesJson.Body body, Type type) throws IOException {
         return http.request(method, path, query, body, type);
     }

@@ -907,6 +907,23 @@ public final class FoxMesModels {
         }
     }
 
+    public static class ReportOption {
+        public String id;
+        public String text;
+    }
+
+    public static class ReportResult {
+        public String kind;
+        public String title;
+        public List<ReportOption> options;
+        public String option;
+        public boolean optional;
+
+        public List<ReportOption> options() {
+            return list(options);
+        }
+    }
+
     static <T> ArrayList<T> copy(List<T> value) {
         return new ArrayList<>(list(value));
     }

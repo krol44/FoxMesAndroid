@@ -26,6 +26,7 @@ final class FoxMesHandlers {
         FoxMesStickerHandlers.register(transport, runtime);
         FoxMesCalls.register(transport, runtime);
         FoxMesConferences.register(transport, runtime);
+        FoxMesReportHandlers.register(transport, runtime);
     }
 
 
