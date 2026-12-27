@@ -31,6 +31,7 @@ public final class FoxMesModels {
     }
 
     public static final String CAPABILITY_EPHEMERAL_MEDIA = "ephemeral-media-v1";
+    public static final String CAPABILITY_HISTORY_TTL = "history-ttl-v1";
 
     public static class User {
         public long id;
@@ -109,6 +110,8 @@ public final class FoxMesModels {
         @SerializedName("event_seq")
         public Long eventSeq;
         public List<String> capabilities;
+        @SerializedName("can_disable_auto_delete")
+        public Boolean canDisableAutoDelete;
 
         public List<String> capabilities() {
             return list(capabilities);
@@ -497,6 +500,8 @@ public final class FoxMesModels {
         public CallInfo call;
         public FoxMesChatAppearance.Action action;
         public Ephemeral ephemeral;
+        @SerializedName("ttl_period")
+        public int ttlPeriod;
         @SerializedName("effect_id")
         public long effectId;
 
@@ -610,6 +615,10 @@ public final class FoxMesModels {
         public FoxMesChatAppearance.Appearance appearance;
         public FoxMesChatAppearance.WallpaperState wallpaper;
         @SerializedName("theme_emoticon") public String themeEmoticon;
+        @SerializedName("ttl_period")
+        public int ttlPeriod;
+        @SerializedName("category_id")
+        public Integer categoryId;
         public ChatRequest request;
 
         public List<Long> memberIds() {
@@ -622,6 +631,37 @@ public final class FoxMesModels {
 
         public boolean isSavedChat() {
             return (isSaved != null && isSaved) || "saved".equals(type);
+        }
+
+        public boolean isTopicChannel() {
+            return categoryId != null && categoryId > 0;
+        }
+    }
+
+    public static class SetHistoryTTLResult {
+        public boolean ok;
+        @SerializedName("operation_id")
+        public String operationId;
+        @SerializedName("chat_id")
+        public long chatId;
+        @SerializedName("ttl_period")
+        public int ttlPeriod;
+        public Message message;
+    }
+
+    public static class MessageTTLItem {
+        public int id;
+        @SerializedName("ttl_period")
+        public int ttlPeriod;
+    }
+
+    public static class MessageTTLUpdated {
+        @SerializedName("chat_id")
+        public long chatId;
+        public List<MessageTTLItem> items;
+
+        public List<MessageTTLItem> items() {
+            return list(items);
         }
     }
 

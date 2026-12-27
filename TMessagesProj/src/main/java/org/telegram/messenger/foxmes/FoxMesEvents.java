@@ -164,6 +164,8 @@ public final class FoxMesEvents {
                 return messageViewed(runtime, data, seq);
             case "message.expired":
                 return messageExpired(runtime, data, seq);
+            case "message.ttl_updated":
+                return messageTTLUpdated(runtime, data, seq);
             case "reaction.updated":
                 return reactionUpdated(runtime, data, seq);
             case "read.updated":
@@ -222,6 +224,8 @@ public final class FoxMesEvents {
             case "wallpapers.updated":
                 FoxMesChatAppearance.refreshDefault(runtime);
                 return chatsRefreshed(runtime, seq);
+            case "chat.ttl":
+                return chatTTLChanged(runtime, data, seq);
             case "chat.pinned":
                 return pinnedChanged(runtime, data, seq);
             case "chat.typing":
@@ -357,6 +361,7 @@ public final class FoxMesEvents {
             updates.add(update);
         }
         if (!change.added.isEmpty()) {
+            FoxMesHistoryTTL.clearTTLForPinnedMessages(runtime, peer, change.added);
             TL_update.TL_updatePinnedMessages update = new TL_update.TL_updatePinnedMessages();
             update.pinned = true;
             update.peer = FoxMesTL.peer(peer);
@@ -368,6 +373,44 @@ public final class FoxMesEvents {
         }
         dispatch(runtime, updates, runtime.tlUsers(Collections.singletonList(peer)), seq);
         return true;
+    }
+
+    private boolean chatTTLChanged(FoxMesRuntime runtime, JsonObject data, long seq) throws IOException {
+        long chatId = chatIdOf(data);
+        if (chatId == 0) {
+            return false;
+        }
+        int ttlPeriod = Math.max(0, (int) FoxMesJson.getLong(data, "ttl_period", 0));
+        long dialogId = FoxMesHistoryTTL.dialogIdForChat(runtime, chatId);
+        if (dialogId == 0) {
+            dialogId = ensurePeer(runtime, chatId);
+        }
+        if (dialogId == 0) {
+            return false;
+        }
+        Chat chat = runtime.chat(chatId);
+        if (chat != null) {
+            chat.ttlPeriod = ttlPeriod;
+        }
+        int effective = chat != null ? FoxMesTL.effectiveChatTTL(chat) : ttlPeriod;
+        TL_update.TL_updatePeerHistoryTTL update = new TL_update.TL_updatePeerHistoryTTL();
+        update.peer = FoxMesHistoryTTL.tlPeerForChat(chat, dialogId);
+        update.ttl_period = effective;
+        update.flags = org.telegram.tgnet.TLObject.setFlag(0, org.telegram.tgnet.TLObject.FLAG_0, effective > 0);
+        ArrayList<TLRPC.User> users = dialogId > 0 ? runtime.tlUsers(Collections.singletonList(dialogId)) : new ArrayList<>();
+        dispatch(runtime, Collections.singletonList(update), users, seq);
+        return true;
+    }
+
+    private boolean messageTTLUpdated(FoxMesRuntime runtime, JsonObject data, long seq) throws IOException {
+        FoxMesModels.MessageTTLUpdated payload = FoxMesJson.parse(data, FoxMesModels.MessageTTLUpdated.class);
+        if (payload == null || payload.chatId == 0) {
+            return false;
+        }
+        if (FoxMesHistoryTTL.dialogIdForChat(runtime, payload.chatId) == 0) {
+            ensurePeer(runtime, payload.chatId);
+        }
+        return FoxMesHistoryTTL.applyMessageTTLUpdated(runtime, payload, seq > 0 ? acknowledgement(runtime, seq) : null);
     }
 
     private boolean messageViewed(FoxMesRuntime runtime, JsonObject data, long seq) {
@@ -730,6 +773,14 @@ public final class FoxMesEvents {
             notify.peer = notifyPeer;
             notify.notify_settings = FoxMesTL.notifySettings(chat.notificationSettings);
             updates.add(notify);
+        }
+        if (previous != null && FoxMesTL.effectiveChatTTL(previous) != FoxMesTL.effectiveChatTTL(chat)) {
+            int effective = FoxMesTL.effectiveChatTTL(chat);
+            TL_update.TL_updatePeerHistoryTTL ttlUpdate = new TL_update.TL_updatePeerHistoryTTL();
+            ttlUpdate.peer = FoxMesHistoryTTL.tlPeerForChat(chat, peer);
+            ttlUpdate.ttl_period = effective;
+            ttlUpdate.flags = org.telegram.tgnet.TLObject.setFlag(0, org.telegram.tgnet.TLObject.FLAG_0, effective > 0);
+            updates.add(ttlUpdate);
         }
         if (previous != null && previous.pinned != chat.pinned) {
             TL_update.TL_updateDialogPinned pinned = new TL_update.TL_updateDialogPinned();

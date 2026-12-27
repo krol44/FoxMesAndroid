@@ -738,6 +738,14 @@ public final class FoxMesApi {
     }
 
 
+    public FoxMesModels.SetHistoryTTLResult setChatHistoryTTL(long chatId, int ttlPeriod, String operationId) throws IOException {
+        return http.request("PUT", "/chats/" + chatId + "/ttl", null,
+                FoxMesJson.body()
+                        .put("ttl_period", ttlPeriod)
+                        .put("operation_id", operationId != null ? operationId : FoxMesJson.operationId()),
+                FoxMesModels.SetHistoryTTLResult.class);
+    }
+
     public FoxMesModels.ReportResult reportChat(long chatId, FoxMesJson.Body body) throws IOException {
         return http.request("POST", "/chats/" + chatId + "/report", null, body, FoxMesModels.ReportResult.class);
     }

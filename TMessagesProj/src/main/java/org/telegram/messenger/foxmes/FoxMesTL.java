@@ -429,11 +429,30 @@ public final class FoxMesTL {
             peerUser = source.senderId != self ? source.senderId : self;
         }
         boolean out = source.senderId == self;
-        if (source.action != null && context instanceof FoxMesRuntime) {
+        if (source.action != null) {
             boolean pinned = "pinned".equals(source.action.type);
-            TLRPC.MessageAction action = pinned ? new TLRPC.TL_messageActionPinMessage() : FoxMesChatAppearance.action((FoxMesRuntime) context, source.action);
+            TLRPC.MessageAction action;
+            if (pinned) {
+                action = new TLRPC.TL_messageActionPinMessage();
+            } else if ("ttl_changed".equals(source.action.type)) {
+                TLRPC.TL_messageActionSetMessagesTTL ttlAction = new TLRPC.TL_messageActionSetMessagesTTL();
+                ttlAction.period = Math.max(0, source.action.ttl_period);
+                action = ttlAction;
+            } else if (context instanceof FoxMesRuntime) {
+                action = FoxMesChatAppearance.action((FoxMesRuntime) context, source.action);
+            } else {
+                action = null;
+            }
             if (action != null) {
-                TLRPC.TL_messageService service = new TLRPC.TL_messageService();service.id = source.id;service.out = out;service.from_id = peer(source.senderId);service.flags = TLObject.setFlag(service.flags, FLAG_8, true);service.peer_id = peer(peerUser);service.date = FoxMesJson.unixTimeOrNow(source.createdAt);service.action = action;service.dialog_id = peerUser;
+                TLRPC.TL_messageService service = new TLRPC.TL_messageService();
+                service.id = source.id;
+                service.out = out;
+                service.from_id = peer(source.senderId);
+                service.flags = TLObject.setFlag(service.flags, FLAG_8, true);
+                service.peer_id = peer(peerUser);
+                service.date = FoxMesJson.unixTimeOrNow(source.createdAt);
+                service.action = action;
+                service.dialog_id = peerUser;
                 if (pinned && source.action.message_id > 0) {
                     TLRPC.TL_messageReplyHeader header = new TLRPC.TL_messageReplyHeader();
                     header.reply_to_msg_id = source.action.message_id;
@@ -521,6 +540,20 @@ public final class FoxMesTL {
         if (source.effectId > 0) {
             message.effect = source.effectId;
             message.flags2 = TLObject.setFlag(message.flags2, FLAG_2, true);
+        }
+        if (source.ttlPeriod > 0 && source.ephemeral == null) {
+            boolean allowTTL = true;
+            if (context instanceof FoxMesRuntime) {
+                FoxMesRuntime runtime = (FoxMesRuntime) context;
+                Chat chat = runtime.chat(source.chatId);
+                if ((chat != null && !supportsHistoryTTL(chat)) || FoxMesPins.isPinned(runtime.store(), source.chatId, source.id)) {
+                    allowTTL = false;
+                }
+            }
+            if (allowTTL) {
+                message.ttl_period = source.ttlPeriod;
+                message.flags = TLObject.setFlag(message.flags, TLObject.FLAG_25, true);
+            }
         }
         return message;
     }
@@ -1061,6 +1094,34 @@ public final class FoxMesTL {
         }
         dialog.folder_id = chat.archived ? 1 : 0;
         dialog.flags = TLObject.setFlag(dialog.flags, FLAG_4, true);
+        int ttl = effectiveChatTTL(chat);
+        dialog.ttl_period = ttl;
+        dialog.flags = TLObject.setFlag(dialog.flags, FLAG_5, ttl > 0);
         return dialog;
+    }
+
+    public static boolean supportsHistoryTTL(Chat chat) {
+        return chat != null && !chat.isSavedChat() && !chat.isTopicChannel();
+    }
+
+    public static int effectiveChatTTL(Chat chat) {
+        return supportsHistoryTTL(chat) ? Math.max(0, chat.ttlPeriod) : 0;
+    }
+
+    public static void applyUserFullTTL(TLRPC.UserFull full, Chat chat) {
+        if (full == null) {
+            return;
+        }
+        full.ttl_period = effectiveChatTTL(chat);
+        full.flags |= TLObject.FLAG_14;
+    }
+
+    public static void applyChatFullTTL(TLRPC.ChatFull full, Chat chat) {
+        if (full == null) {
+            return;
+        }
+        full.ttl_period = effectiveChatTTL(chat);
+        int flag = full instanceof TLRPC.TL_channelFull ? TLObject.FLAG_24 : TLObject.FLAG_14;
+        full.flags |= flag;
     }
 }

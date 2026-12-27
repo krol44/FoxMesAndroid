@@ -7588,6 +7588,9 @@ public class MessagesStorage extends BaseController {
                     }
                     state.dispose();
                     state = null;
+                    if (org.telegram.messenger.foxmes.FoxMesFeatureGate.enabled && !ids.isEmpty()) {
+                        database.executeFast(String.format(Locale.US, "DELETE FROM enc_tasks_v4 WHERE mid IN(%s) AND uid = %d AND media = 0", TextUtils.join(",", ids), dialogId)).stepThis().dispose();
+                    }
                     database.commitTransaction();
 
                     cursor = database.queryFinalized(String.format(Locale.US, "SELECT COUNT(mid) FROM chat_pinned_v2 WHERE uid = %d", dialogId));
@@ -12781,7 +12784,7 @@ public class MessagesStorage extends BaseController {
                         }
                     }
 
-                    if (message.ttl_period != 0 && message.id > 0) {
+                    if (message.ttl_period != 0 && message.id > 0 && !(org.telegram.messenger.foxmes.FoxMesFeatureGate.enabled && org.telegram.messenger.foxmes.FoxMesHistoryTTL.isProtectedFromAutoDelete(currentAccount, message))) {
                         if (state_tasks == null) {
                             state_tasks = database.executeFast("REPLACE INTO enc_tasks_v4 VALUES(?, ?, ?, ?)");
                         }
@@ -16550,7 +16553,7 @@ public class MessagesStorage extends BaseController {
                         }
                         data.reuse();
 
-                        if (message.ttl_period != 0 && message.id > 0) {
+                        if (message.ttl_period != 0 && message.id > 0 && !(org.telegram.messenger.foxmes.FoxMesFeatureGate.enabled && org.telegram.messenger.foxmes.FoxMesHistoryTTL.isProtectedFromAutoDelete(currentAccount, message))) {
                             if (state_tasks == null) {
                                 state_tasks = database.executeFast("REPLACE INTO enc_tasks_v4 VALUES(?, ?, ?, ?)");
                             }
@@ -17464,7 +17467,7 @@ public class MessagesStorage extends BaseController {
                         }
                         data.reuse();
 
-                        if (message.ttl_period != 0 && message.id > 0) {
+                        if (message.ttl_period != 0 && message.id > 0 && !(org.telegram.messenger.foxmes.FoxMesFeatureGate.enabled && org.telegram.messenger.foxmes.FoxMesHistoryTTL.isProtectedFromAutoDelete(currentAccount, message))) {
                             if (state_tasks == null) {
                                 state_tasks = database.executeFast("REPLACE INTO enc_tasks_v4 VALUES(?, ?, ?, ?)");
                             }

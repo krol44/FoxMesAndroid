@@ -5,6 +5,7 @@ public final class FoxMesFeatureGate {
     public static final boolean enabled = !FoxMesConfiguration.debugDisabled();
 
     private static volatile boolean ephemeralMediaSupported;
+    private static volatile boolean historyTTLSupported;
 
     public static final boolean directChats = true;
     public static final boolean savedMessages = true;
@@ -55,6 +56,14 @@ public final class FoxMesFeatureGate {
 
     static void setEphemeralMedia(boolean value) {
         ephemeralMediaSupported = value;
+    }
+
+    public static boolean historyTTL() {
+        return historyTTLSupported;
+    }
+
+    static void setHistoryTTL(boolean value) {
+        historyTTLSupported = value;
     }
 
     public static boolean hidesContacts() {

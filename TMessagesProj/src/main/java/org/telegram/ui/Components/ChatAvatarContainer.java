@@ -512,6 +512,10 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
                 if (parentFragment == null) {
                     return;
                 }
+                if (FoxMesFeatureGate.enabled) {
+                    org.telegram.ui.foxmes.FoxMesUi.setAutoDeleteHistory(parentFragment, parentFragment.getDialogId(), time, action, parentFragment::getUndoView);
+                    return;
+                }
                 parentFragment.getMessagesController().setDialogHistoryTTL(parentFragment.getDialogId(), time);
                 TLRPC.ChatFull chatInfo = parentFragment.getCurrentChatInfo();
                 TLRPC.UserFull userInfo = parentFragment.getCurrentUserInfo();

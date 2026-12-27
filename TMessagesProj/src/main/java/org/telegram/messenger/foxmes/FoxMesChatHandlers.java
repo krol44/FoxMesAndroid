@@ -612,6 +612,12 @@ final class FoxMesChatHandlers {
         long chatId = runtime.chatForPeer(id);
         Chat chat = chatId != 0 ? runtime.chat(chatId) : null;
         full.notify_settings = FoxMesTL.notifySettings(chat != null ? chat.notificationSettings : null);
+        if (id == runtime.selfId()) {
+            full.ttl_period = 0;
+            full.flags |= TLObject.FLAG_14;
+        } else {
+            FoxMesTL.applyUserFullTTL(full, chat);
+        }
         if (chat != null) FoxMesChatAppearance.fillUserFull(runtime, full, chat.appearance);
         full.phone_calls_available = FoxMesFeatureGate.calls && id != runtime.selfId();
         full.video_calls_available = full.phone_calls_available;
@@ -640,5 +646,9 @@ final class FoxMesChatHandlers {
         result.full_user = full;
         result.users.addAll(runtime.tlUsers(Collections.singletonList(id)));
         r.reply(result);
+    }
+
+    static long resolveChatIdForHistoryTTL(TLRPC.InputPeer peer, FoxMesRuntime runtime) throws IOException {
+        return FoxMesHistoryTTL.resolveChatIdForHistoryTTL(peer, runtime);
     }
 }

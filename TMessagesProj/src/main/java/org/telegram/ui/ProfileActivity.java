@@ -12174,7 +12174,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                         }
                         otherItem.addSubItem(add_shortcut, R.drawable.msg_home, LocaleController.getString(R.string.AddShortcut));
                     } else if (getDialogId() != UserObject.VERIFY) {
-                        if (currentEncryptedChat == null) {
+                        if (currentEncryptedChat == null && !FoxMesFeatureGate.hidesPeerMoreMenu()) {
                             createAutoDeleteItem(context);
                         }
                         otherItem.addSubItem(add_shortcut, R.drawable.msg_home, LocaleController.getString(R.string.AddShortcut));
@@ -12205,7 +12205,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                         }
                     }
                 } else {
-                    if (currentEncryptedChat == null) {
+                    if (currentEncryptedChat == null && !FoxMesFeatureGate.hidesPeerMoreMenu()) {
                         createAutoDeleteItem(context);
                     }
                     if (!TextUtils.isEmpty(user.phone)) {
@@ -12364,7 +12364,11 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             otherItem.hideSubItem(set_username);
         } else if (userId != 0 && !selfUser && FoxMesFeatureGate.hidesPeerMoreMenu()) {
             otherItem.removeAllSubItems();
-            FoxMesUi.addCreateMeet(otherItem, getMessagesController().getUser(userId));
+            TLRPC.User peerUser = getMessagesController().getUser(userId);
+            if (currentEncryptedChat == null && peerUser != null && !peerUser.bot && !UserObject.isDeleted(peerUser) && !MessagesController.isSupportUser(peerUser)) {
+                createAutoDeleteItem(context);
+            }
+            FoxMesUi.addCreateMeet(otherItem, peerUser);
         }
 
         if (imageUpdater != null) {
@@ -12541,6 +12545,10 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
     }
 
     private void setAutoDeleteHistory(int time, int action) {
+        if (FoxMesFeatureGate.enabled) {
+            FoxMesUi.setAutoDeleteHistory(this, getDialogId(), time, action, () -> undoView);
+            return;
+        }
         long did = getDialogId();
         getMessagesController().setDialogHistoryTTL(did, time);
         if (userInfo != null || chatInfo != null) {

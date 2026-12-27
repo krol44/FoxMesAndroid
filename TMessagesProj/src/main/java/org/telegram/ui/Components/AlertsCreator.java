@@ -5903,7 +5903,9 @@ public class AlertsCreator {
         BottomSheet.Builder builder = new BottomSheet.Builder(context, false, resourcesProvider);
         builder.setApplyBottomPadding(false);
 
-        int[] values = new int[]{
+        int[] values = FoxMesFeatureGate.enabled
+                ? org.telegram.messenger.foxmes.FoxMesHistoryTTL.pickerValuesInMinutes()
+                : new int[]{
                 0,
                 60 * 24,
                 2 * 60 * 24,
@@ -5926,6 +5928,9 @@ public class AlertsCreator {
         final NumberPicker numberPicker = new NumberPicker(context, resourcesProvider) {
             @Override
             protected CharSequence getContentDescription(int index) {
+                if (FoxMesFeatureGate.enabled) {
+                    return org.telegram.messenger.foxmes.FoxMesHistoryTTL.formatPickerMinutes(values[index]);
+                }
                 if (values[index] == 0) {
                     return LocaleController.getString(R.string.AutoDeleteNever);
                 } else if (values[index] < 7 * 60 * 24) {
@@ -5944,6 +5949,9 @@ public class AlertsCreator {
         numberPicker.setTextColor(datePickerColors.textColor);
         numberPicker.setValue(0);
         numberPicker.setFormatter(index -> {
+            if (FoxMesFeatureGate.enabled) {
+                return org.telegram.messenger.foxmes.FoxMesHistoryTTL.formatPickerMinutes(values[index]);
+            }
             if (values[index] == 0) {
                 return LocaleController.getString(R.string.AutoDeleteNever);
             } else if (values[index] < 7 * 60 * 24) {

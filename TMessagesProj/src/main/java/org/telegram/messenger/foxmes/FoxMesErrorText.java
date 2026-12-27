@@ -110,6 +110,9 @@ public final class FoxMesErrorText {
         messages.put("MEDIA_NOT_ON_SITE", "Voice and video messages cannot be sent to the site's comments.");
         messages.put("WELCOME_MESSAGES_TOO_MUCH", "This chat has reached its welcome message limit.");
         messages.put("STICKER_FAVORITES_TOO_MUCH", "You have reached the favorite sticker limit.");
+        messages.put("AUTO_DELETE_DISABLE_FORBIDDEN", "Disabling auto-delete is not permitted for your account.");
+        messages.put("TTL_NOT_ALLOWED", "Auto-delete is not available in this chat.");
+        messages.put("TTL_PERIOD_INVALID", "The selected auto-delete timer is not valid.");
         messages.put("NOT_IMPLEMENTED", "This action is not available.");
         messages.put("FOXMES_MTPROTO_DISABLED", "This action is not available.");
         messages.put("INTERNAL_ERROR", "Unable to complete this action. Please try again later.");

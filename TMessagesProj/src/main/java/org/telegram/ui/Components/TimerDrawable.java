@@ -71,7 +71,9 @@ public class TimerDrawable extends Drawable {
             invalidateSelf();
 
             String timeString;
-            if (time >= 1 && time < 60) {
+            if (org.telegram.messenger.foxmes.FoxMesFeatureGate.enabled) {
+                timeString = org.telegram.messenger.foxmes.FoxMesHistoryTTL.formatBadgeTime(value);
+            } else if (time >= 1 && time < 60) {
                 timeString = "" + value;
                 if (timeString.length() < 2) {
                     timeString += LocaleController.getString(R.string.SecretChatTimerSeconds);

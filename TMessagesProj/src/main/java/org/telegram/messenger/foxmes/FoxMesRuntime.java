@@ -86,6 +86,8 @@ public final class FoxMesRuntime implements FoxMesTL.MapContext {
 
     private volatile Me me;
     volatile boolean statusesSupported;
+    private volatile boolean historyTTLSupported;
+    private volatile boolean canDisableAutoDelete;
     private volatile ReactionCatalog catalog;
     private volatile FoxMesModels.AnimatedEmojisCatalog animatedEmojis;
     private volatile FoxMesModels.StickerSetsCatalog stickerSets;
@@ -376,6 +378,8 @@ public final class FoxMesRuntime implements FoxMesTL.MapContext {
         chatsLoaded = false;
         me = null;
         statusesSupported = false;
+        historyTTLSupported = false;
+        canDisableAutoDelete = false;
         chats.clear();
         users.clear();
         missingUsers.clear();
@@ -408,6 +412,7 @@ public final class FoxMesRuntime implements FoxMesTL.MapContext {
             stop();
             chatToPeer.clear();
             peerToChat.clear();
+            FoxMesPins.clearCache(store());
             store().clearAll();
         });
     }
@@ -620,8 +625,19 @@ public final class FoxMesRuntime implements FoxMesTL.MapContext {
             rememberUser(current);
             FoxMesFolders.configure(this);
             FoxMesFeatureGate.setEphemeralMedia(current.capabilities().contains(FoxMesModels.CAPABILITY_EPHEMERAL_MEDIA));
+            historyTTLSupported = current.capabilities().contains(FoxMesModels.CAPABILITY_HISTORY_TTL);
+            canDisableAutoDelete = Boolean.TRUE.equals(current.canDisableAutoDelete);
+            FoxMesFeatureGate.setHistoryTTL(historyTTLSupported);
         }
         return current;
+    }
+
+    public boolean isHistoryTTLSupported() {
+        return historyTTLSupported;
+    }
+
+    public boolean canDisableAutoDelete() {
+        return canDisableAutoDelete;
     }
 
     public Me cachedMe() {

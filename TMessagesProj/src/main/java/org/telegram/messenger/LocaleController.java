@@ -1692,6 +1692,9 @@ public class LocaleController {
     }
 
     public static String formatTTLString(int ttl) {
+        if (org.telegram.messenger.foxmes.FoxMesFeatureGate.enabled) {
+            return org.telegram.messenger.foxmes.FoxMesHistoryTTL.formatTTLString(ttl);
+        }
         if (ttl < 60) {
             return LocaleController.formatPluralString("Seconds", ttl);
         } else if (ttl < 60 * 60) {

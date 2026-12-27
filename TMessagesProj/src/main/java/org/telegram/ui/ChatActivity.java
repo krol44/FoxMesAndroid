@@ -1048,6 +1048,10 @@ public class ChatActivity extends BaseFragment implements
             if (selectedObject == null || menuDeleteItem == null) {
                 return;
             }
+            if (FoxMesFeatureGate.enabled && !org.telegram.messenger.foxmes.FoxMesHistoryTTL.hasActiveMessageTTL(currentAccount, selectedObject.messageOwner)) {
+                menuDeleteItem.setSubtext(null);
+                return;
+            }
             int remaining = Math.max(0, selectedObject.messageOwner.ttl_period - (getConnectionsManager().getCurrentTime() - selectedObject.messageOwner.date));
             String remainingStr;
             if (remaining < 24 * 60 * 60) {
@@ -30930,6 +30934,13 @@ public class ChatActivity extends BaseFragment implements
 
                     @Override
                     public void setAutoDeleteHistory(int time, int action) {
+                        if (FoxMesFeatureGate.enabled) {
+                            FoxMesUi.setAutoDeleteHistory(ChatActivity.this, dialog_id, time, action, () -> {
+                                createUndoView();
+                                return undoView;
+                            });
+                            return;
+                        }
                         getMessagesController().setDialogHistoryTTL(dialog_id, time);
                         if (userInfo != null || chatInfo != null) {
                             createUndoView();
@@ -31834,7 +31845,7 @@ public class ChatActivity extends BaseFragment implements
                     }
 
                     if (option == OPTION_DELETE && selectedObject != null) {
-                        if (selectedObject.messageOwner.ttl_period != 0) {
+                        if (selectedObject.messageOwner.ttl_period != 0 && (!FoxMesFeatureGate.enabled || org.telegram.messenger.foxmes.FoxMesHistoryTTL.hasActiveMessageTTL(currentAccount, selectedObject.messageOwner))) {
                             menuDeleteItem = cell;
                             updateDeleteItemRunnable.run();
                             cell.setSubtextColor(getThemedColor(Theme.key_windowBackgroundWhiteGrayText6));
@@ -45770,7 +45781,7 @@ public class ChatActivity extends BaseFragment implements
         final @DrawableRes int deleteIconRes;
         if (selectedObject.isPaidSuggestedPostProtected()) {
             deleteIconRes = R.drawable.menu_delete_paid;
-        } else if (selectedObject.messageOwner.ttl_period != 0) {
+        } else if (selectedObject.messageOwner.ttl_period != 0 && (!FoxMesFeatureGate.enabled || org.telegram.messenger.foxmes.FoxMesHistoryTTL.hasActiveMessageTTL(currentAccount, selectedObject.messageOwner))) {
             deleteIconRes = R.drawable.msg_delete_auto;
         } else {
             deleteIconRes = R.drawable.msg_delete;

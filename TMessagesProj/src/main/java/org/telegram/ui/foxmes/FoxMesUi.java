@@ -11,9 +11,18 @@ import org.telegram.messenger.R;
 import org.telegram.messenger.SendMessagesHelper;
 import org.telegram.messenger.UserConfig;
 import org.telegram.messenger.UserObject;
+import android.widget.Toast;
+
+import org.telegram.messenger.ApplicationLoader;
+import org.telegram.messenger.MessagesController;
 import org.telegram.messenger.foxmes.FoxMesChatRequests;
 import org.telegram.messenger.foxmes.FoxMesConfiguration;
+import org.telegram.messenger.foxmes.FoxMesErrorText;
+import org.telegram.messenger.foxmes.FoxMesHistoryTTL;
 import org.telegram.messenger.foxmes.FoxMesRuntime;
+import org.telegram.ui.Components.UndoView;
+
+import java.util.function.Supplier;
 import org.telegram.tgnet.TLRPC;
 import org.telegram.ui.ActionBar.ActionBarMenuItem;
 import org.telegram.ui.ActionBar.BaseFragment;
@@ -251,6 +260,29 @@ public final class FoxMesUi {
             default:
                 return null;
         }
+    }
+
+    public static void setAutoDeleteHistory(BaseFragment fragment, long dialogId, int time, int action, Supplier<UndoView> undoViewSupplier) {
+        if (fragment == null) {
+            return;
+        }
+        int account = fragment.getCurrentAccount();
+        FoxMesHistoryTTL.setDialogHistoryTTL(account, dialogId, time, (ok, error) -> {
+            if (ok) {
+                UndoView undoView = undoViewSupplier != null ? undoViewSupplier.get() : null;
+                if (undoView != null) {
+                    TLRPC.User user = dialogId > 0 ? MessagesController.getInstance(account).getUser(dialogId) : null;
+                    undoView.showWithAction(dialogId, action, user, time, null, null);
+                }
+                return;
+            }
+            String text = FoxMesErrorText.message(error != null ? error.text : null, error != null ? error.code : 400);
+            if (fragment.getParentActivity() != null && fragment.getFragmentView() != null) {
+                BulletinFactory.of(fragment).createErrorBulletin(text).show();
+            } else if (ApplicationLoader.applicationContext != null) {
+                Toast.makeText(ApplicationLoader.applicationContext, text, Toast.LENGTH_SHORT).show();
+            }
+        });
     }
 
     private static void chatRequestFailed(BaseFragment fragment, boolean ok) {

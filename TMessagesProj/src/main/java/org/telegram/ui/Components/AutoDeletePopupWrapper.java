@@ -53,7 +53,8 @@ public class AutoDeletePopupWrapper {
         item = ActionBarMenuItem.addItem(windowLayout, R.drawable.msg_autodelete_1m, LocaleController.getString(R.string.AutoDelete1Month), false, resourcesProvider);
         item.setOnClickListener(view -> {
             dismiss();
-            callback.setAutoDeleteHistory(31 * 24 * 60 * 60, UndoView.ACTION_AUTO_DELETE_ON);
+            int monthSeconds = org.telegram.messenger.foxmes.FoxMesFeatureGate.enabled ? org.telegram.messenger.foxmes.FoxMesHistoryTTL.DEFAULT_MONTH_SECONDS : 31 * 24 * 60 * 60;
+            callback.setAutoDeleteHistory(monthSeconds, UndoView.ACTION_AUTO_DELETE_ON);
         });
         String customTitle = LocaleController.getString(R.string.AutoDeleteCustom);
         if (type == TYPE_GROUP_CREATE) {
@@ -116,7 +117,7 @@ public class AutoDeletePopupWrapper {
     }
 
     public void allowExtendedHint(int linkColor) {
-        if (textView == null) {
+        if (textView == null || org.telegram.messenger.foxmes.FoxMesFeatureGate.hidesPrivacySettings()) {
             return;
         }
         SpannableStringBuilder spannableStringBuilder = new SpannableStringBuilder();

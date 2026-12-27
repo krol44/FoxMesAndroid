@@ -188,6 +188,7 @@ final class FoxMesMutationHandlers {
             r.reply(boolTrue());
         });
         transport.on(TL_account.updateNotifySettings.class, FoxMesTransport.Lane.SERIAL, r -> updateNotifySettings(r, runtime));
+        transport.on(TLRPC.TL_messages_setHistoryTTL.class, FoxMesTransport.Lane.SERIAL, r -> setHistoryTTL(r, runtime));
         transport.on(TLRPC.TL_messages_updatePinnedMessage.class, FoxMesTransport.Lane.SERIAL, r -> {
             TLRPC.TL_messages_updatePinnedMessage req = (TLRPC.TL_messages_updatePinnedMessage) r.request;
             long peer = peerUserId(req.peer, runtime);
@@ -198,8 +199,11 @@ final class FoxMesMutationHandlers {
             }
             if (req.unpin) {
                 runtime.api.unpinMessage(chatId, req.id);
+                FoxMesPins.markPinned(runtime.store(), chatId, req.id, false);
             } else {
                 runtime.api.pinMessage(chatId, req.id, !req.pm_oneside);
+                FoxMesPins.markPinned(runtime.store(), chatId, req.id, true);
+                FoxMesHistoryTTL.clearTTLForPinnedMessages(runtime, peer, Collections.singletonList(req.id));
             }
             TL_update.TL_updatePinnedMessages update = new TL_update.TL_updatePinnedMessages();
             update.pinned = !req.unpin;
@@ -213,6 +217,7 @@ final class FoxMesMutationHandlers {
             long chatId = runtime.chatForPeer(peerUserId(req.peer, runtime));
             if (chatId != 0) {
                 runtime.api.unpinAllMessages(chatId);
+                FoxMesPins.clearChat(runtime.store(), chatId);
             }
             r.replyLate(() -> affectedHistory(runtime));
         });
@@ -286,6 +291,41 @@ final class FoxMesMutationHandlers {
         });
     }
 
+
+    private static void setHistoryTTL(FoxMesRequest r, FoxMesRuntime runtime) throws IOException {
+        TLRPC.TL_messages_setHistoryTTL req = (TLRPC.TL_messages_setHistoryTTL) r.request;
+        long chatId = FoxMesChatHandlers.resolveChatIdForHistoryTTL(req.peer, runtime);
+        if (chatId == 0) {
+            r.fail(400, "TTL_NOT_ALLOWED");
+            return;
+        }
+        FoxMesModels.SetHistoryTTLResult result = runtime.api.setChatHistoryTTL(chatId, req.period, FoxMesJson.operationId());
+        int appliedTtl = result != null ? Math.max(0, result.ttlPeriod) : Math.max(0, req.period);
+        Chat cached = runtime.chat(chatId);
+        if (cached != null) {
+            cached.ttlPeriod = appliedTtl;
+        }
+        runtime.invalidateSnapshot();
+        ArrayList<TLRPC.Update> updates = new ArrayList<>();
+        TL_update.TL_updatePeerHistoryTTL ttlUpdate = new TL_update.TL_updatePeerHistoryTTL();
+        ttlUpdate.peer = FoxMesHistoryTTL.tlPeerForInputPeer(req.peer, runtime);
+        ttlUpdate.ttl_period = appliedTtl;
+        ttlUpdate.flags = TLObject.setFlag(0, TLObject.FLAG_0, appliedTtl > 0);
+        updates.add(ttlUpdate);
+        LinkedHashSet<Long> userIds = new LinkedHashSet<>();
+        long peerUser = peerUserId(req.peer, runtime);
+        if (peerUser > 0) {
+            userIds.add(peerUser);
+        }
+        if (result != null && result.message != null && result.message.id > 0 && runtime.store().revisions(result.message.id) == null) {
+            TL_update.TL_updateNewMessage messageUpdate = new TL_update.TL_updateNewMessage();
+            messageUpdate.message = runtime.tlMessage(result.message);
+            updates.add(messageUpdate);
+            FoxMesRuntime.collectUserIds(result.message, userIds);
+        }
+        ArrayList<TLRPC.User> users = userIds.isEmpty() ? new ArrayList<>() : runtime.tlUsers(userIds);
+        r.replyLate(() -> runtime.updates.container(updates, users));
+    }
 
     private static void editMessage(FoxMesRequest r, FoxMesRuntime runtime) throws IOException {
         TLRPC.TL_messages_editMessage req = (TLRPC.TL_messages_editMessage) r.request;

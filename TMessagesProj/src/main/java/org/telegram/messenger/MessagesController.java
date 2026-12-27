@@ -8296,6 +8296,12 @@ public class MessagesController extends BaseController implements NotificationCe
                 if (task != null) {
                     for (int a = 0, N = task.size(); a < N; a++) {
                         ArrayList<Integer> mids = task.valueAt(a);
+                        if (org.telegram.messenger.foxmes.FoxMesFeatureGate.enabled) {
+                            mids = org.telegram.messenger.foxmes.FoxMesHistoryTTL.filterAutoDeletable(currentAccount, task.keyAt(a), mids);
+                            if (mids.isEmpty()) {
+                                continue;
+                            }
+                        }
                         deleteMessages(mids, null, null, task.keyAt(a), 0, true, 0, !mids.isEmpty() && mids.get(0) > 0);
                     }
                 }
@@ -10009,6 +10015,10 @@ public class MessagesController extends BaseController implements NotificationCe
     }
 
     public void setDialogHistoryTTL(long did, int ttl) {
+        if (org.telegram.messenger.foxmes.FoxMesFeatureGate.enabled) {
+            org.telegram.messenger.foxmes.FoxMesHistoryTTL.setDialogHistoryTTL(currentAccount, did, ttl);
+            return;
+        }
         TLRPC.TL_messages_setHistoryTTL req = new TLRPC.TL_messages_setHistoryTTL();
         req.peer = getInputPeer(did);
         req.period = ttl;
